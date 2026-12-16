@@ -2,7 +2,7 @@
  * ============================================================================
  * BACKEND GOOGLE APPS SCRIPT - REKAP PAJAK SETDA KABUPATEN MEMPAWAH
  * Versi : 4.4.0
- * Sheet : DATA_PAJAK, TOKENS_BAGIAN, AUDIT_LOG
+ * Sheet : DATA_PAJAK, TOKENS_BAGIAN, AUDIT_LOG, JANUARI-DESEMBER
  * ============================================================================
  */
 
@@ -17,7 +17,7 @@ const AUTO_RESET_ON_VERSION_BUMP = false;
 
 /**
  * Jika true, fungsi resetDatabase() juga akan mereset sheet TOKENS_BAGIAN
- * ke daftar 10 token default. Jika false, token custom di sheet tetap aman.
+ * ke daftar token default. Jika false, token custom di sheet tetap aman.
  */
 const RESET_TOKENS_ON_CLEAR = false;
 
@@ -34,7 +34,15 @@ const REQUIRE_TOKEN = false;
 const SPREADSHEET_ID = '';
 
 function getSS_() {
-  return SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SPREADSHEET_ID
+    ? SpreadsheetApp.openById(SPREADSHEET_ID)
+    : SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error(
+      'Spreadsheet tidak ditemukan. Jika project Apps Script berdiri sendiri (standalone), isi SPREADSHEET_ID pada baris 34.'
+    );
+  }
+  return ss;
 }
 
 const SHEET_DATA = 'DATA_PAJAK';
@@ -85,12 +93,13 @@ const HEADERS_AUDIT = [
 const DEFAULT_TOKENS = [
   ['BAG-TUP', 'Bagian Tata Usaha Pimpinan, Staf Ahli dan Kepegawaian', 'MPW-TUP-2026-8491', 'YA'],
   ['BAG-UMUM', 'Bagian Umum', 'MPW-UMUM-2026-3724', 'YA'],
-  ['BAG-PROKOPIM', 'Bagian Protokol dan Komunikasi Pimpinan', 'MPW-PROKOPIM-2026-5108', 'YA'],
+  ['BAG-PROKOPIM', 'Bagian Prokopim', 'MPW-PROKOPIM-2026-5108', 'YA'],
   ['BAG-PEM', 'Bagian Pemerintahan', 'MPW-PEM-2026-6293', 'YA'],
-  ['BAG-KESRA', 'Bagian Kesejahteraan Rakyat', 'MPW-KESRA-2026-1947', 'YA'],
+  ['BAG-KESRA', 'Bagian Kesra', 'MPW-KESRA-2026-1947', 'YA'],
   ['BAG-HUKUM', 'Bagian Hukum', 'MPW-HUKUM-2026-7352', 'YA'],
-  ['BAG-EKBANG', 'Bagian Perekonomian dan Pembangunan', 'MPW-EKBANG-2026-4816', 'YA'],
-  ['BAG-PBJ', 'Bagian Pengadaan Barang dan Jasa', 'MPW-PBJ-2026-9035', 'YA'],
+  ['BAG-EKBANG', 'Bagian Perekonomian dan Sumber Daya Alam', 'MPW-EKBANG-2026-4816', 'YA'],
+  ['BAG-ADMBANG', 'Bagian Administrasi Pembangunan', 'MPW-ADMBANG-2026-6142', 'YA'],
+  ['BAG-PBJ', 'Bagian PPBJ', 'MPW-PBJ-2026-9035', 'YA'],
   ['BAG-ORG', 'Bagian Organisasi', 'MPW-ORG-2026-2670', 'YA'],
   ['ADMIN-SETDA', 'Admin / Bendahara Pengeluaran Setda (Lintas Bagian)', 'MPW-ADMIN-2026-9900', 'YA']
 ];
@@ -98,15 +107,18 @@ const DEFAULT_TOKENS = [
 const BAGIAN_MAP = {
   'BAG-TUP': 'Bagian Tata Usaha Pimpinan, Staf Ahli dan Kepegawaian',
   'BAG-UMUM': 'Bagian Umum',
-  'BAG-PROKOPIM': 'Bagian Protokol dan Komunikasi Pimpinan',
+  'BAG-PROKOPIM': 'Bagian Prokopim',
   'BAG-PEM': 'Bagian Pemerintahan',
-  'BAG-KESRA': 'Bagian Kesejahteraan Rakyat',
+  'BAG-KESRA': 'Bagian Kesra',
   'BAG-HUKUM': 'Bagian Hukum',
-  'BAG-EKBANG': 'Bagian Perekonomian dan Pembangunan',
-  'BAG-PBJ': 'Bagian Pengadaan Barang dan Jasa',
+  'BAG-EKBANG': 'Bagian Perekonomian dan Sumber Daya Alam',
+  'BAG-ADMBANG': 'Bagian Administrasi Pembangunan',
+  'BAG-PBJ': 'Bagian PPBJ',
   'BAG-ORG': 'Bagian Organisasi',
   'ADMIN-SETDA': 'Admin / Bendahara Pengeluaran Setda (Lintas Bagian)'
 };
+
+const DATA_TEXT_COLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20];
 
 /**
  * Menambahkan menu custom saat Google Sheets dibuka.
@@ -147,8 +159,8 @@ function resetDatabaseFromMenu() {
  */
 function resetDatabase() {
   const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
   try {
+    lock.waitLock(30000);
     const ss = getSS_();
     ensureSheets_(ss);
 
@@ -187,7 +199,7 @@ function resetDatabase() {
     SpreadsheetApp.flush();
     return { ok: true, version: SCRIPT_VERSION, message: 'Spreadsheet berhasil di-reset.' };
   } finally {
-    lock.releaseLock();
+    if (lock.hasLock()) lock.releaseLock();
   }
 }
 
@@ -275,9 +287,8 @@ function doGet(e) {
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-
   try {
+    lock.waitLock(30000);
     checkAutoResetOnVersionBump_();
 
     const queryParams = (e && e.parameter) ? e.parameter : {};
@@ -341,7 +352,7 @@ function doPost(e) {
       error: err && err.message ? err.message : String(err)
     });
   } finally {
-    lock.releaseLock();
+    if (lock.hasLock()) lock.releaseLock();
   }
 }
 
@@ -455,14 +466,14 @@ function handleUpsert_(ss, auth, body) {
         record: rowToRecord_(existing.rawRow)
       });
     }
+    formatDataRows_(shData, existing.rowNumber, 1);
     shData.getRange(existing.rowNumber, 1, 1, HEADERS_DATA.length).setValues([rowValues]);
-    formatRowCells_(shData, existing.rowNumber);
     mode = 'Inserted: 0, Updated: 1, Skipped: 0';
   } else {
     const targetRow = shData.getLastRow() + 1;
     ensureRows_(shData, targetRow);
+    formatDataRows_(shData, targetRow, 1);
     shData.getRange(targetRow, 1, 1, HEADERS_DATA.length).setValues([rowValues]);
-    formatRowCells_(shData, targetRow);
   }
 
   SpreadsheetApp.flush();
@@ -513,8 +524,8 @@ function handleDelete_(ss, auth, body) {
   existingRec.updated_at = nowIso;
 
   const updatedRow = recordToRow_(existingRec);
+  formatDataRows_(shData, existing.rowNumber, 1);
   shData.getRange(existing.rowNumber, 1, 1, HEADERS_DATA.length).setValues([updatedRow]);
-  formatRowCells_(shData, existing.rowNumber);
   SpreadsheetApp.flush();
   safeRebuildRekon_(ss, shAudit);
 
@@ -586,8 +597,8 @@ function handleBulkSync_(ss, auth, body) {
         skipped++;
         continue;
       }
+      formatDataRows_(shData, existing.rowNumber, 1);
       shData.getRange(existing.rowNumber, 1, 1, HEADERS_DATA.length).setValues([rowValues]);
-      formatRowCells_(shData, existing.rowNumber);
       indexMap[norm.id].updated_at = norm.updated_at;
       indexMap[norm.id].rawRow = rowValues;
       updated++;
@@ -606,6 +617,7 @@ function handleBulkSync_(ss, auth, body) {
   if (rowsToAppend.length > 0) {
     const startRow = shData.getLastRow() + 1;
     ensureRows_(shData, startRow + rowsToAppend.length);
+    formatDataRows_(shData, startRow, rowsToAppend.length);
     shData.getRange(startRow, 1, rowsToAppend.length, HEADERS_DATA.length).setValues(rowsToAppend);
   }
 
@@ -720,18 +732,18 @@ function formatDataSheet_(shData) {
   const headerRange = shData.getRange(1, 1, 1, HEADERS_DATA.length);
   headerRange.setFontWeight('bold').setBackground('#e8f0fe');
   shData.setFrozenRows(1);
-  const rows = shData.getMaxRows();
-  // Kolom teks (id, bagian, tanggal, nomor, NPWP, billing, NTPN, dst.) agar tidak diubah jadi angka/tanggal oleh Sheets
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20].forEach(function (c) {
-    shData.getRange(1, c, rows, 1).setNumberFormat('@');
-  });
-  shData.getRange(1, 12, rows, 1).setNumberFormat('#,##0');
-  shData.getRange(1, 13, rows, 1).setNumberFormat('0.##');
-  shData.getRange(1, 14, rows, 1).setNumberFormat('#,##0');
+  formatDataRows_(shData, 1, shData.getMaxRows());
 }
 
-// Format kolom kini diterapkan per kolom di formatDataSheet_ (jauh lebih cepat daripada per baris).
-function formatRowCells_(shData, rowNumber) {}
+function formatDataRows_(shData, startRow, numRows) {
+  if (numRows < 1) return;
+  DATA_TEXT_COLS.forEach(function (c) {
+    shData.getRange(startRow, c, numRows, 1).setNumberFormat('@');
+  });
+  shData.getRange(startRow, 12, numRows, 1).setNumberFormat('#,##0');
+  shData.getRange(startRow, 13, numRows, 1).setNumberFormat('0.##');
+  shData.getRange(startRow, 14, numRows, 1).setNumberFormat('#,##0');
+}
 
 /**
  * ============================================================================
@@ -749,7 +761,7 @@ function buildIdIndexMap_(shData) {
     if (!id) continue;
     map[id] = {
       rowNumber: i + 2,
-      updated_at: String(values[i][19] || '').trim(),
+      updated_at: cellIsoStr_(values[i][19]),
       rawRow: values[i]
     };
   }
@@ -763,7 +775,7 @@ function normalizeIncomingRecord_(raw, auth) {
     raw.nama_bagian || BAGIAN_MAP[kodeBagian] || auth.nama_bagian || kodeBagian
   ).trim();
 
-  const tanggalTransaksi = String(raw.tanggal_transaksi || raw.date || '').trim();
+  const tanggalTransaksi = cellDateStr_(raw.tanggal_transaksi || raw.date || '');
   const masaPajak = String(
     raw.masa_pajak || (tanggalTransaksi.length >= 7 ? tanggalTransaksi.slice(0, 7) : '')
   ).trim();
@@ -836,9 +848,9 @@ function normalizeIncomingRecord_(raw, auth) {
     ntpn = nParts.join(' | ');
   }
 
-  const tanggalSetor = String(
+  const tanggalSetor = cellDateStr_(
     raw.tanggal_setor || (statusSetor === 'SUDAH_SETOR' ? tanggalTransaksi : '')
-  ).trim();
+  );
 
   // Keterangan: pertahankan format RPJ4|{...} jika sudah ada atau kemas payload lengkap
   let keterangan = String(raw.keterangan || '').trim();
@@ -852,7 +864,7 @@ function normalizeIncomingRecord_(raw, auth) {
     keterangan = 'RPJ4|' + JSON.stringify(payloadClone);
   }
 
-  const updatedAt = String(raw.updated_at || new Date().toISOString()).trim();
+  const updatedAt = cellIsoStr_(raw.updated_at) || new Date().toISOString();
   const deleted = toBool_(raw.deleted);
 
   return {
@@ -921,8 +933,8 @@ function rowToRecord_(row) {
     id: String(row[0] || '').trim(),
     kode_bagian: String(row[1] || '').trim(),
     nama_bagian: String(row[2] || '').trim(),
-    tanggal_transaksi: String(row[3] || '').trim(),
-    masa_pajak: String(row[4] || '').trim(),
+    tanggal_transaksi: cellDateStr_(row[3]),
+    masa_pajak: cellDateStr_(row[4]).slice(0, 7),
     nomor_dokumen: String(row[5] || '').trim(),
     uraian_kegiatan: String(row[6] || '').trim(),
     nama_rekanan: String(row[7] || '').trim(),
@@ -935,9 +947,9 @@ function rowToRecord_(row) {
     status_setor: String(row[14] || '').trim(),
     id_billing: String(row[15] || '').trim(),
     ntpn: String(row[16] || '').trim(),
-    tanggal_setor: String(row[17] || '').trim(),
+    tanggal_setor: cellDateStr_(row[17]),
     keterangan: keterangan,
-    updated_at: String(row[19] || '').trim(),
+    updated_at: cellIsoStr_(row[19]),
     deleted: toBool_(row[20])
   };
 
@@ -950,6 +962,22 @@ function rowToRecord_(row) {
  * HELPER UTILITIES & AUDIT LOG
  * ============================================================================
  */
+function cellDateStr_(val) {
+  if (!val) return '';
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, TZ, 'yyyy-MM-dd');
+  }
+  return String(val).trim();
+}
+
+function cellIsoStr_(val) {
+  if (!val) return '';
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return val.toISOString();
+  }
+  return String(val).trim();
+}
+
 function safeText_(val) {
   if (val === null || val === undefined) return '';
   const str = String(val);
@@ -1083,9 +1111,12 @@ function rebuildRekon_(ss) {
       if (!rows.length) return;
       sh = createRekonSheet_(ss, name);
     }
-    ensureRows_(sh, REKON_FIRST_ROW + rows.length + 20);
-    sh.getRange(REKON_FIRST_ROW, 1, sh.getMaxRows() - REKON_FIRST_ROW + 1, REKON_COLS).clearContent();
+    const existingLastRow = sh.getLastRow();
+    if (existingLastRow >= REKON_FIRST_ROW) {
+      sh.getRange(REKON_FIRST_ROW, 1, existingLastRow - REKON_FIRST_ROW + 1, REKON_COLS).clearContent();
+    }
     if (!rows.length) return;
+    ensureRows_(sh, REKON_FIRST_ROW + rows.length + 20);
     [2, 4, 6, 7, 10, 11, 12, 13, 18].forEach(function (c) {
       sh.getRange(REKON_FIRST_ROW, c, rows.length, 1).setNumberFormat('@');
     });
