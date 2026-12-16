@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rekap Pajak Setda Kabupaten Mempawah 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- LOGIN / TOKEN GATE -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white max-w-md w-full rounded-2xl shadow-lg border border-slate-200 p-6">
+      <div class="mb-5">
+        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Setda Kab. Mempawah</span>
+        <h1 class="text-xl font-bold mt-2">Sistem Rekapitulasi Pajak</h1>
+        <p class="text-sm text-slate-500 mt-1">Masukkan Token Akses Bagian atau Admin untuk sinkronisasi dengan database Google Sheets.</p>
+      </div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Token Akses</label>
+          <input id="tokenInput" type="text" required placeholder="Contoh: MPW-UMUM-2026-3724"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono text-sm" />
+        </div>
+        <button id="loginBtn" type="submit"
+          class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-xl transition">
+          Masuk & Verifikasi Token
+        </button>
+        <p id="loginError" class="text-xs text-red-600 hidden"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appView" class="hidden max-w-7xl mx-auto p-4 md:p-6 space-y-6">
+    <!-- HEADER -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold">Rekap Pajak Setda Mempawah</h1>
+          <span id="badgeBagian" class="text-xs font-semibold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full"></span>
+        </div>
+        <p id="namaBagianText" class="text-xs text-slate-500 mt-0.5"></p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="syncData()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+          ↻ Sinkronisasi
+        </button>
+        <button onclick="exportCSV()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800">
+          ⬇ Export CSV
+        </button>
+        <button onclick="logout()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-red-50 hover:bg-red-100 text-red-700">
+          Keluar
+        </button>
+      </div>
+    </header>
+
+    <!-- SUMMARY CARDS -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500">Total Transaksi</p>
+        <p id="statCount" class="text-2xl font-bold mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500">Total DPP</p>
+        <p id="statDpp" class="text-xl font-bold mt-1">Rp 0</p>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500">Total Pajak Dipungut</p>
+        <p id="statPajak" class="text-xl font-bold text-emerald-700 mt-1">Rp 0</p>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500">Belum Setor (NTPN Kosong)</p>
+        <p id="statUnpaid" class="text-xl font-bold text-amber-600 mt-1">0 Transaksi</p>
+      </div>
+    </section>
+
+    <!-- INPUT FORM -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+      <h2 class="text-sm font-bold mb-4">Input / Tambah Data Pajak</h2>
+      <form id="taxForm" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
+        <div id="bagianSelectWrap" class="hidden">
+          <label class="block text-xs text-slate-500 mb-1">Bagian</label>
+          <select id="fBagian" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+            <option value="BAG-TUP">BAG-TUP</option>
+            <option value="BAG-UMUM">BAG-UMUM</option>
+            <option value="BAG-PROKOPIM">BAG-PROKOPIM</option>
+            <option value="BAG-PEM">BAG-PEM</option>
+            <option value="BAG-KESRA">BAG-KESRA</option>
+            <option value="BAG-HUKUM">BAG-HUKUM</option>
+            <option value="BAG-EKBANG">BAG-EKBANG</option>
+            <option value="BAG-PBJ">BAG-PBJ</option>
+            <option value="BAG-ORG">BAG-ORG</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Tanggal Transaksi</label>
+          <input id="fTanggal" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">No. SPM / SP2D / Kwitansi</label>
+          <input id="fNoBukti" type="text" required placeholder="001/SPM/2026" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Nama Rekanan / Wajib Pajak</label>
+          <input id="fRekanan" type="text" required placeholder="CV. Maju Jaya" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">NPWP Rekanan</label>
+          <input id="fNpwp" type="text" placeholder="00.000.000.0-000.000" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Jenis Pajak</label>
+          <select id="fJenis" onchange="calcPajak()" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+            <option value="PPN" data-rate="11">PPN (11%)</option>
+            <option value="PPh 21" data-rate="5">PPh Pasal 21 (5%)</option>
+            <option value="PPh 22" data-rate="1.5">PPh Pasal 22 (1.5%)</option>
+            <option value="PPh 23" data-rate="2">PPh Pasal 23 (2%)</option>
+            <option value="PPh 4(2)" data-rate="10">PPh Final 4(2) (10%)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Nilai DPP (Rp)</label>
+          <input id="fDpp" type="number" required min="0" oninput="calcPajak()" placeholder="1000000" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Nominal Pajak (Rp)</label>
+          <input id="fNominal" type="number" required min="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">ID Billing</label>
+          <input id="fBilling" type="text" placeholder="15 digit kode billing" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">NTPN (Kosongkan jika belum setor)</label>
+          <input id="fNtpn" type="text" placeholder="Kode NTPN" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs text-slate-500 mb-1">Uraian Belanja</label>
+          <input id="fUraian" type="text" required placeholder="Belanja ATK / Konsumsi Rapat..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div class="md:col-span-4 flex justify-end pt-2">
+          <button id="saveBtn" type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 rounded-xl transition">
+            + Simpan ke Google Sheets
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- TABLE -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 class="text-sm font-bold">Daftar Transaksi Pajak</h2>
+        <input id="searchBox" type="text" oninput="renderTable()" placeholder="Cari rekanan, no bukti, NTPN..."
+          class="px-3 py-1.5 text-sm rounded-xl border border-slate-300 w-full sm:w-64" />
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-100 text-slate-600 uppercase">
+            <tr>
+              <th class="p-3">Tanggal</th>
+              <th class="p-3">Bagian</th>
+              <th class="p-3">No. Bukti</th>
+              <th class="p-3">Rekanan</th>
+              <th class="p-3">Jenis</th>
+              <th class="p-3 text-right">DPP</th>
+              <th class="p-3 text-right">Pajak</th>
+              <th class="p-3">Status / NTPN</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzNUHH_Sw4rWE76Pl0fIZfDOaWgJKfDPwQHJTM8y0iTUY_Q0DK8lkzkb5fhhtGuTUU6/exec";
+    let session = JSON.parse(localStorage.getItem("mpw_session") || "null");
+    let rows = [];
+
+    const fmtRp = n => "Rp " + Number(n || 0).toLocaleString("id-ID");
+
+    async function verifyAndInit(token) {
+      const res = await fetch(`${API_URL}?action=ping&token=${encodeURIComponent(token)}`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Token tidak valid");
+      session = { token, ...data };
+      localStorage.setItem("mpw_session", JSON.stringify(session));
+      showApp();
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const btn = document.getElementById("loginBtn");
+      const err = document.getElementById("loginError");
+      err.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Memverifikasi...";
+      try {
+        await verifyAndInit(document.getElementById("tokenInput").value.trim());
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Masuk & Verifikasi Token";
+      }
+    });
+
+    function showApp() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      document.getElementById("badgeBagian").textContent = session.kode_bagian;
+      document.getElementById("namaBagianText").textContent = session.nama_bagian;
+      if (session.is_admin) document.getElementById("bagianSelectWrap").classList.remove("hidden");
+      syncData();
+    }
+
+    function logout() {
+      localStorage.removeItem("mpw_session");
+      location.reload();
+    }
+
+    function calcPajak() {
+      const sel = document.getElementById("fJenis");
+      const rate = Number(sel.options[sel.selectedIndex].dataset.rate || 0);
+      const dpp = Number(document.getElementById("fDpp").value || 0);
+      document.getElementById("fNominal").value = Math.round(dpp * (rate / 100));
+    }
+
+    async function syncData() {
+      try {
+        const res = await fetch(`${API_URL}?action=pull&token=${encodeURIComponent(session.token)}`);
+        const data = await res.json();
+        if (data.ok && Array.isArray(data.rows)) {
+          rows = data.rows.filter(r => !r.deleted);
+          renderTable();
+        }
+      } catch (e) {
+        console.error("Gagal sinkronisasi:", e);
+      }
+    }
+
+    document.getElementById("taxForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const btn = document.getElementById("saveBtn");
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+      const payload = {
+        action: "upsert",
+        token: session.token,
+        row: {
+          id: "TX-" + Date.now(),
+          kode_bagian: session.is_admin ? document.getElementById("fBagian").value : session.kode_bagian,
+          tanggal: document.getElementById("fTanggal").value,
+          no_bukti: document.getElementById("fNoBukti").value,
+          rekanan: document.getElementById("fRekanan").value,
+          npwp: document.getElementById("fNpwp").value,
+          jenis_pajak: document.getElementById("fJenis").value,
+          dpp: Number(document.getElementById("fDpp").value),
+          nominal_pajak: Number(document.getElementById("fNominal").value),
+          id_billing: document.getElementById("fBilling").value,
+          ntpn: document.getElementById("fNtpn").value,
+          uraian: document.getElementById("fUraian").value,
+          updated_at: new Date().toISOString()
+        }
+      };
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        const out = await res.json();
+        if (!out.ok) throw new Error(out.error || "Gagal menyimpan");
+        e.target.reset();
+        await syncData();
+      } catch (ex) {
+        alert("Error: " + ex.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "+ Simpan ke Google Sheets";
+      }
+    });
+
+    function renderTable() {
+      const q = document.getElementById("searchBox").value.toLowerCase();
+      const filtered = rows.filter(r =>
+        JSON.stringify(r).toLowerCase().includes(q)
+      );
+
+      let totDpp = 0, totPajak = 0, unpaid = 0;
+      filtered.forEach(r => {
+        totDpp += Number(r.dpp || 0);
+        totPajak += Number(r.nominal_pajak || 0);
+        if (!r.ntpn) unpaid++;
+      });
+
+      document.getElementById("statCount").textContent = filtered.length;
+      document.getElementById("statDpp").textContent = fmtRp(totDpp);
+      document.getElementById("statPajak").textContent = fmtRp(totPajak);
+      document.getElementById("statUnpaid").textContent = unpaid + " Transaksi";
+
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 whitespace-nowrap">${r.tanggal || "-"}</td>
+          <td class="p-3 font-mono">${r.kode_bagian || "-"}</td>
+          <td class="p-3">${r.no_bukti || "-"}</td>
+          <td class="p-3 font-medium">${r.rekanan || "-"}<div class="text-[11px] text-slate-400">${r.uraian || ""}</div></td>
+          <td class="p-3">${r.jenis_pajak || "-"}</td>
+          <td class="p-3 text-right">${fmtRp(r.dpp)}</td>
+          <td class="p-3 text-right font-semibold text-emerald-700">${fmtRp(r.nominal_pajak)}</td>
+          <td class="p-3">
+            ${r.ntpn
+              ? `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-mono">${r.ntpn}</span>`
+              : `<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded">Belum Setor</span>`}
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="8" class="p-6 text-center text-slate-400">Belum ada data pajak.</td></tr>`;
+    }
+
+    function exportCSV() {
+      if (!rows.length) return alert("Tidak ada data untuk diexport.");
+      const keys = Object.keys(rows[0]);
+      const csv = [keys.join(","), ...rows.map(r => keys.map(k => `"${String(r[k] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = `rekap-pajak-${session.kode_bagian}-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    if (session && session.token) showApp();
+  </script>
+</body>
+</html>
