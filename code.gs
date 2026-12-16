@@ -120,12 +120,34 @@ const BAGIAN_MAP = {
 
 const DATA_TEXT_COLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20];
 
+function getUiSafe_() {
+  try {
+    return SpreadsheetApp.getUi();
+  } catch (e) {
+    return null;
+  }
+}
+
+function notifyUser_(message) {
+  const ui = getUiSafe_();
+  if (ui) {
+    ui.alert(message);
+  } else {
+    Logger.log(message);
+  }
+}
+
 /**
  * Menambahkan menu custom saat Google Sheets dibuka.
+ * Aman jika dijalankan dari Editor Apps Script maupun dari Google Sheets.
  */
 function onOpen() {
-  SpreadsheetApp.getUi()
-    .createMenu('⚙️ Admin Pajak')
+  const ui = getUiSafe_();
+  if (!ui) {
+    Logger.log('onOpen dilewati karena dijalankan dari Editor Apps Script (bukan dari tampilan Google Sheets).');
+    return;
+  }
+  ui.createMenu('⚙️ Admin Pajak')
     .addItem('Inisialisasi Struktur Sheet', 'initSheetsManual')
     .addItem('Bangun ulang REKON bulanan (JANUARI-DESEMBER)', 'rebuildRekonFromMenu')
     .addSeparator()
@@ -136,11 +158,15 @@ function onOpen() {
 function initSheetsManual() {
   const ss = getSS_();
   ensureSheets_(ss);
-  SpreadsheetApp.getUi().alert('Struktur sheet DATA_PAJAK, TOKENS_BAGIAN, dan AUDIT_LOG siap digunakan.');
+  notifyUser_('Struktur sheet DATA_PAJAK, TOKENS_BAGIAN, dan AUDIT_LOG siap digunakan.');
 }
 
 function resetDatabaseFromMenu() {
-  const ui = SpreadsheetApp.getUi();
+  const ui = getUiSafe_();
+  if (!ui) {
+    Logger.log('resetDatabaseFromMenu membutuhkan dialog konfirmasi di Google Sheets. Jalankan fungsi resetDatabase langsung jika dari Editor.');
+    return;
+  }
   const resp = ui.alert(
     'Konfirmasi Reset Spreadsheet',
     'Seluruh baris data di DATA_PAJAK dan AUDIT_LOG akan dihapus (header tetap aman). Lanjutkan?',
@@ -597,16 +623,21 @@ function handleBulkSync_(ss, auth, body) {
         skipped++;
         continue;
       }
-      formatDataRows_(shData, existing.rowNumber, 1);
-      shData.getRange(existing.rowNumber, 1, 1, HEADERS_DATA.length).setValues([rowValues]);
-      indexMap[norm.id].updated_at = norm.updated_at;
-      indexMap[norm.id].rawRow = rowValues;
-      updated++;
+      if (existing.pendingIndex !== undefined) {
+        rowsToAppend[existing.pendingIndex] = rowValues;
+      } else {
+        formatDataRows_(shData, existing.rowNumber, 1);
+        shData.getRange(existing.rowNumber, 1, 1, HEADERS_DATA.length).setValues([rowValues]);
+        updated++;
+      }
+      existing.updated_at = norm.updated_at;
+      existing.rawRow = rowValues;
     } else {
+      const pendingIndex = rowsToAppend.length;
       rowsToAppend.push(rowValues);
       // Tandai agar jika ada duplikat ID dalam batch yang sama tidak double insert
       indexMap[norm.id] = {
-        rowNumber: shData.getLastRow() + rowsToAppend.length,
+        pendingIndex: pendingIndex,
         updated_at: norm.updated_at,
         rawRow: rowValues
       };
@@ -1154,5 +1185,5 @@ function safeRebuildRekon_(ss, shAudit) {
 
 function rebuildRekonFromMenu() {
   rebuildRekon_(getSS_());
-  SpreadsheetApp.getUi().alert('REKON bulanan selesai dibangun ulang dari DATA_PAJAK.');
+  notifyUser_('REKON bulanan selesai dibangun ulang dari DATA_PAJAK.');
 }
