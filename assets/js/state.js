@@ -1,0 +1,6 @@
+/* State aplikasi + penyimpanan localStorage (backup otomatis sebelum upgrade/simpan). */
+try{const oldData=localStorage.getItem(KEY),oldVersion=localStorage.getItem(VERSION_KEY);if(oldData&&oldVersion!==APP_VERSION)localStorage.setItem(AUTO_BACKUP_KEY,JSON.stringify({app:'Rekap Pajak Sekretariat Daerah Kabupaten Mempawah',backupType:'automatic-before-upgrade',fromVersion:oldVersion||'versi sebelumnya',toVersion:APP_VERSION,savedAt:new Date().toISOString(),rawData:oldData}));localStorage.setItem(VERSION_KEY,APP_VERSION)}catch(e){}
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
+function loadInaproc(){try{return JSON.parse(localStorage.getItem(INAPROC_KEY)||'[]')}catch(e){return []}}
+function persist(){try{const previous=localStorage.getItem(KEY);if(previous)localStorage.setItem(AUTO_BACKUP_KEY,JSON.stringify({app:'Rekap Pajak Sekretariat Daerah Kabupaten Mempawah',backupType:'automatic-before-save',savedAt:new Date().toISOString(),rawData:previous}));localStorage.setItem(KEY,JSON.stringify(txs));render()}catch(e){alert('Penyimpanan gagal. Segera unduh backup JSON dan periksa ruang penyimpanan browser.')}}
+let txs=load(), inaprocTxs=loadInaproc(), activeChannel='REGULER';

@@ -1,0 +1,26 @@
+/* Form input: lebih ringkas, berkelompok, dan mudah dipindai */
+#txForm .tx-section{background:#fbfcfb;border:1px solid #e3ebe6;border-radius:12px;padding:15px 16px 5px;margin:14px 0}
+#txForm .tx-section>h3{font-size:13px;letter-spacing:.025em;color:#285342;margin:0 0 12px}
+#txForm .tx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+#txForm .tx-grid .field{min-width:0;margin-bottom:10px}
+#txForm .tx-tax-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#txForm .tx-tax-card{background:#fff;border:1px solid #e5ece7;border-radius:10px;padding:12px 13px 2px;min-width:0}
+#txForm .tx-tax-card h4{font-size:12px;color:#315c49;margin:0 0 10px}
+#txForm #receiptTotal{font-weight:700}
+#txForm input[type="checkbox"]{width:16px;height:16px;accent-color:#246b58;vertical-align:middle;margin-right:7px}
+#txForm label:has(input[type="checkbox"]){display:flex;align-items:center;gap:5px;line-height:1.45;cursor:pointer}
+#txForm #ppnManualAmount,#txForm #pphManualAmount{margin-top:8px;font-weight:700}
+#txForm .tax-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#txForm .tax-choice-card{background:#fff;border:1px solid #dfe9e2;border-radius:10px;padding:12px 14px;min-width:0}
+#txForm .tax-choice-card label{font-weight:800;color:#294d3e;margin:0 0 5px}
+#txForm .tax-choice-card small{display:block;color:#7c8982;font-size:11px;line-height:1.5;margin-left:25px}
+#txForm .manual-tax-option{grid-column:1/-1;background:#f7faf8;border-radius:8px;padding:9px 10px;margin-top:2px}
+#txForm .tx-tax-card input:disabled,#txForm .tx-tax-card select:disabled{opacity:.55;cursor:not-allowed}
+#txForm .tax-amount-preview{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:3px 0 10px;padding:11px 12px;background:#eef5f0;border:1px solid #dce9e0;border-radius:9px;color:#52685c;font-size:12px}
+#txForm .tax-amount-preview strong{font-size:16px;color:#1f513d;font-weight:850;font-variant-numeric:tabular-nums}
+#txForm .tax-amount-preview strong.zero{color:#84918a;font-weight:700}
+@media(max-width:520px){#txForm .tax-choice-grid{grid-template-columns:1fr}}
+@media(max-width:760px){#txForm .tx-tax-grid{grid-template-columns:1fr}}
+@media(max-width:520px){#txForm .tx-grid{grid-template-columns:1fr}#txForm .tx-section{padding:12px 12px 3px}}
+
+

@@ -1,9 +1,9 @@
-// Tampilan: dashboard, daftar transaksi, INAPROC, tab, laporan.
+/* Tampilan: dashboard, tabel transaksi, tab, halaman INAPROC. */
 function renderTable(){
  const body=$('allRows');if(!body)return;
  const section=$('filterSection')?.value||'',mechanism=$('filterMechanism')?.value||'',month=$('filterMonth')?.value||'',q=($('searchText')?.value||'').toLowerCase();
  const rows=txs.filter(t=>(!section||(t.section||'Bagian Umum')===section)&&(!mechanism||t.mechanism===mechanism)&&(!month||String(t.date||'').startsWith(month))&&(!q||`${t.vendor||''} ${t.description||''}`.toLowerCase().includes(q))).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
- body.innerHTML=rows.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.mechanism)}</td><td><b>${esc(t.vendor)}</b><br>${esc(t.description)}${isAdmin()?`<br><span class="muted">${esc(t.section)}</span>`:''}</td><td>${rupiah(t.dpp)}</td><td>${rupiah(t.ppnCollected??t.ppn)}</td><td>${esc(t.pphType)}<br>${rupiah(t.pph)}</td><td>${syncPill(t)}</td><td><button type="button" class="secondary" onclick="editTx('${esc(t.id)}')">Edit</button> <button type="button" class="danger" onclick="deleteTx('${esc(t.id)}')">Hapus</button></td></tr>`).join('')||'<tr><td colspan="8">Belum ada transaksi.</td></tr>';
+ body.innerHTML=rows.map(t=>`<tr><td class="transaction-date">${esc(t.date)}</td><td><span class="transaction-mechanism">${esc(t.mechanism||'-')}</span></td><td class="transaction-vendor"><b>${esc(t.vendor)}</b><span>${esc(t.description)}</span></td><td class="transaction-amount">${rupiah(t.receiptTotal??t.dpp)}</td><td class="transaction-tax"><span>DPP: ${rupiah(t.dpp)}</span><span>PPN: ${rupiah(t.ppnCollected??t.ppn)}</span><span>${esc(t.pphType||'PPh')}: ${rupiah(t.pph)}</span></td><td class="transaction-actions"><button type="button" class="secondary" onclick="editTx('${esc(t.id)}')">Edit</button><button type="button" class="danger" onclick="deleteTx('${esc(t.id)}')">Hapus</button></td></tr>`).join('')||'<tr><td colspan="6">Belum ada transaksi.</td></tr>';
  const count=$('dataCount');if(count)count.textContent=`Menampilkan ${rows.length} dari ${txs.length} transaksi${section?' · '+section:''}.`;
 }
 function render(){
@@ -14,13 +14,13 @@ function render(){
  if($('sCount'))$('sCount').textContent=all.length;
  if($('heroCount'))$('heroCount').textContent=`${all.length} transaksi`;
  const latest=all.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];if($('heroLatest'))$('heroLatest').textContent=latest?`${latest.vendor||'-'} · ${latest.date||'-'}`:'Belum ada data';
- if($('dashPeriod'))$('dashPeriod').textContent=selected||(session&&!isAdmin()?ownLabel():'Semua bagian · Semua periode');
+ if($('dashPeriod'))$('dashPeriod').textContent=selected||'Semua bagian · Semua periode';
  if($('taxSummary')){
   const taxItems=[{name:'PPN',code:'411211',value:sum(all,'ppnCollected')}];
   pphTypes().forEach(type=>taxItems.push({name:pphLabel(type),code:codeFor(type)||'Perlu verifikasi akun',value:sum(all.filter(t=>(t.pphType||'')===type),'pph')}));
   $('taxSummary').innerHTML=taxItems.map(x=>`<div class="tax-summary-item"><div class="tax-name">${esc(x.name)}</div><strong>${rupiah(x.value)}</strong><div class="tax-code">Kode akun: ${esc(x.code||'-')}</div></div>`).join('');
  }
- const sectionNames=isAdmin()||!session?BAGIAN.map(b=>b.nama):[ownLabel()];
+ const sectionNames=['Bagian Umum','Bagian Hukum','Bagian Perekonomian dan Sumber Daya Alam','Bagian Prokopim','Bagian Administrasi Pembangunan','Bagian PPBJ','Bagian Kesra','Bagian Pemerintahan','Bagian Organisasi'];
  const sectionRows=selected?sectionNames.filter(n=>n===selected):sectionNames;
  if($('sectionTaxRows'))$('sectionTaxRows').innerHTML=sectionRows.map(name=>{
   const a=txs.filter(t=>(t.section||'Bagian Umum')===name);
@@ -33,6 +33,17 @@ function render(){
  if($('recentRows'))$('recentRows').innerHTML=all.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,6).map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.mechanism)}</td><td>${esc(t.vendor)}</td><td>${esc(t.description)}</td><td>${rupiah(t.dpp)}</td><td>${rupiah((Number(t.ppnCollected??t.ppn)||0)+(Number(t.pph)||0))}</td></tr>`).join('')||'<tr><td colspan="6">Belum ada data.</td></tr>';
  renderTable();
 }
-function showTab(tab){document.querySelectorAll('main>section').forEach(s=>s.classList.add('hidden'));$(tab).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='data')renderTable();if(tab==='inaproc')renderInaproc();if(tab==='rekon')renderRekon()}
-function renderInaproc(){const a=inaprocTxs,sumK=k=>a.reduce((n,t)=>n+(Number(t[k])||0),0);$('inaprocStats').innerHTML=`<div class="stat"><small>Transaksi INAPROC</small><strong>${a.length}</strong></div><div class="stat"><small>Nilai kuitansi</small><strong>${rupiah(sumK('receiptTotal'))}</strong></div><div class="stat"><small>DPP</small><strong>${rupiah(sumK('dpp'))}</strong></div><div class="stat"><small>PPh</small><strong>${rupiah(sumK('pph'))}</strong></div>`;$('inaprocRows').innerHTML=a.slice().sort((x,y)=>String(y.date||'').localeCompare(String(x.date||''))).map(t=>`<tr><td>${esc(t.date)}</td><td><b>${esc(t.vendor)}</b><br>${esc(t.description)}</td><td>${esc(t.spmNo||t.bkuNo||'-')}<br>${esc(t.sp2dNo||'-')}</td><td>${esc(t.invoiceNo||'-')}</td><td>${rupiah(t.receiptTotal)}</td><td>${rupiah(t.dpp)}</td><td>${rupiah(t.ppnCollected||0)}</td><td>${esc(t.pphType)} ${rupiah(t.pph)}</td><td><button class="secondary" onclick="editTx('${esc(t.id)}')">Edit</button> <button class="danger" onclick="deleteTx('${esc(t.id)}')">Hapus</button></td></tr>`).join('')||'<tr><td colspan="9">Belum ada transaksi INAPROC.</td></tr>'}
-function reportRows(){return txs.filter(t=>(!$('fromDate').value||t.date>=$('fromDate').value)&&(!$('toDate').value||t.date<=$('toDate').value)&&(!$('reportMechanism').value||t.mechanism===$('reportMechanism').value))}
+function showTab(tab){document.querySelectorAll('main>section').forEach(s=>s.classList.add('hidden'));$(tab).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='data')renderTable();if(tab==='inaproc')renderInaproc()}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+$('resetBtn').onclick=resetForm;$('dashboardSectionFilter').addEventListener('change',render);['filterSection','filterMechanism','filterMonth','searchText'].forEach(id=>$(id).addEventListener('input',renderTable));
+function renderInaproc(){
+ const sectionNames=SECTIONS,selected=$('inaprocSectionFilter')?.value||'',all=inaprocTxs;
+ const filtered=all.filter(t=>!selected||(t.section||'Bagian Umum')===selected);
+ const sumK=(arr,k)=>arr.reduce((n,t)=>n+(Number(t[k])||0),0);
+ $('inaprocStats').innerHTML=`<div class="stat"><small>Transaksi INAPROC</small><strong>${filtered.length}</strong></div><div class="stat"><small>Nilai kuitansi</small><strong>${rupiah(sumK(filtered,'receiptTotal'))}</strong></div><div class="stat"><small>DPP</small><strong>${rupiah(sumK(filtered,'dpp'))}</strong></div><div class="stat"><small>PPh</small><strong>${rupiah(sumK(filtered,'pph'))}</strong></div>`;
+ $('inaprocSectionCards').innerHTML=sectionNames.map(name=>{const rows=all.filter(t=>(t.section||'Bagian Umum')===name);return `<button type="button" class="section-card ${selected===name?'active':''}" data-inaproc-section="${esc(name)}"><small>INAPROC · ${rows.length} transaksi</small><strong>${esc(name)}</strong><div class="section-total">${rupiah(sumK(rows,'receiptTotal'))}</div><small>Nilai kuitansi · Klik untuk menyaring</small></button>`}).join('');
+ $('inaprocRows').innerHTML=filtered.slice().sort((x,y)=>String(y.date||'').localeCompare(String(x.date||''))).map(t=>`<tr><td class="inaproc-date">${esc(t.date)}</td><td class="inaproc-vendor"><b>${esc(t.vendor)}</b><span>${esc(t.description)}</span></td><td class="inaproc-reference"><span>BKU / SPM: ${esc(t.spmNo||t.bkuNo||'-')}</span><span>SP2D: ${esc(t.sp2dNo||'-')}</span><span>Invoice: ${esc(t.invoiceNo||'-')}</span></td><td class="inaproc-amount">${rupiah(t.receiptTotal)}</td><td class="inaproc-tax"><span>DPP: ${rupiah(t.dpp)}</span><span>PPN: ${rupiah(t.ppnCollected||0)}</span><span>${esc(t.pphType||'PPh')}: ${rupiah(t.pph)}</span></td><td class="inaproc-actions"><button class="secondary" onclick="editTx('${esc(t.id)}')">Edit</button><button class="danger" onclick="deleteTx('${esc(t.id)}')">Hapus</button></td></tr>`).join('')||'<tr><td colspan="6">Belum ada transaksi INAPROC untuk bagian ini.</td></tr>';
+ document.querySelectorAll('[data-inaproc-section]').forEach(btn=>btn.addEventListener('click',()=>{$('inaprocSectionFilter').value=btn.dataset.inaprocSection;renderInaproc()}));
+}
+$('inaprocSectionFilter').addEventListener('change',renderInaproc);
+$('addInaproc').onclick=()=>startEntry('INAPROC');

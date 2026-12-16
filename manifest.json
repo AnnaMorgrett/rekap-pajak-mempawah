@@ -1,0 +1,16 @@
+{
+  "name": "APE-JAK — Rekap Pajak Setda Kabupaten Mempawah",
+  "short_name": "APE-JAK",
+  "description": "Aplikasi Pencatatan Elektronik Pajak di Lingkungan Sekretariat Daerah Kabupaten Mempawah",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#173b35",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

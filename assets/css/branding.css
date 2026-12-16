@@ -1,0 +1,22 @@
+/* v3.6 — penyempurnaan identitas visual dan header */
+header{height:auto;min-height:100px;padding:14px 28px;display:flex;align-items:center;justify-content:flex-start;background:#102f2a}
+header .brand{width:100%;max-width:1280px;margin:0 auto;display:flex;align-items:center;justify-content:flex-start;gap:18px;min-width:0}
+header .brand img{display:block;flex:0 0 auto;width:66px;height:88px;object-fit:contain;object-position:center;background:transparent;border:0;border-radius:0;padding:0;filter:drop-shadow(0 2px 3px #0005)}
+header .brand>div{min-width:0}
+header .brand h1{margin:0;font-size:clamp(17px,2vw,23px);line-height:1.25;letter-spacing:.01em;font-weight:800;color:#fff}
+header .brand .sub{margin-top:5px;font-size:11px;line-height:1.4;color:#c5d9d0;letter-spacing:.025em}
+header:after{display:none}
+@media(max-width:650px){header{padding:12px 15px;min-height:78px}header .brand{gap:12px}header .brand img{width:48px;height:66px}header .brand h1{font-size:16px}header .brand .sub{font-size:10px}}
+
+
+/* v3.9 — pola dekoratif halus, tanpa foto kantor */
+body{background-color:#f1f5f2!important;background-image:radial-gradient(ellipse at 92% 4%,rgba(47,125,94,.10),transparent 27%),radial-gradient(ellipse at 6% 82%,rgba(193,164,91,.09),transparent 24%),linear-gradient(135deg,rgba(255,255,255,.5),transparent 48%)!important;position:relative;isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(rgba(32,91,69,.13) .8px,transparent .8px),repeating-linear-gradient(135deg,transparent 0 34px,rgba(39,103,77,.025) 34px 35px);background-size:18px 18px,auto;opacity:.52}
+body::after{content:"";position:fixed;z-index:-1;pointer-events:none;width:390px;height:390px;right:-165px;top:105px;border:1px solid rgba(39,103,77,.09);border-radius:50%;box-shadow:0 0 0 28px rgba(39,103,77,.025),0 0 0 58px rgba(39,103,77,.02),0 0 0 90px rgba(39,103,77,.015)}
+main>section{background:transparent;border-radius:16px}
+.panel,.stat,.dash-panel,.kpi-card{background:#fff}
+.dash-hero{background:linear-gradient(112deg,#123c32 0%,#1b624d 68%,#2b8062 100%)}
+.dash-hero:before{content:"";position:absolute;width:190px;height:190px;left:-100px;bottom:-135px;border:1px solid #ffffff20;border-radius:50%;box-shadow:0 0 0 22px #ffffff08,0 0 0 46px #ffffff05}
+nav{box-shadow:4px 0 18px rgba(27,66,51,.035)}
+@media(max-width:650px){body::after{width:250px;height:250px;right:-155px;top:130px}main>section{background:transparent}}
+

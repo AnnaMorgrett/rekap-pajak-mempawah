@@ -5,17 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#173b35">
 <title>Rekap Pajak Sekretariat Daerah Kabupaten Mempawah</title>
-<link rel="stylesheet" href="css/style.css?v=4.4.0">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/dashboard.css">
+<link rel="stylesheet" href="assets/css/enterprise.css">
+<link rel="stylesheet" href="assets/css/form.css">
+<link rel="stylesheet" href="assets/css/branding.css">
+<link rel="stylesheet" href="assets/css/tax-dashboard.css">
 </head>
 <body>
-<header><div class="brand"><img src="assets/logo.webp" alt="Lambang Kabupaten Mempawah"><div><h1>Rekap Pajak Sekretariat Daerah Kabupaten Mempawah</h1><div class="sub">Aplikasi pencatatan pajak Bendahara Pengeluaran · Sekretariat Daerah</div></div><div class="hdr-right" id="hdrRight"><span class="sync-chip" id="syncChip">&#9679; Belum disinkronkan</span><button type="button" class="hdr-btn" id="btnSync" title="Sinkronkan sekarang">&#8635; Sinkron</button></div></div></header>
-
-<main id="appMain" class="hidden">
+<!-- Versi 4.2.3: Latar dashboard foto Kantor Bupati Mempawah; INAPROC UP/TU tanpa data penyetoran; LS wajib billing/NTPN -->
+<header><div class="brand"><img src="assets/img/logo.webp" alt="Lambang Kabupaten Mempawah"><div class="brand-copy"><div class="brand-kicker">APLIKASI PENCATATAN ELEKTRONIK PAJAK</div><h1 class="brand-title"><span class="brand-ape">APE</span><span class="brand-dash">-</span><span class="brand-jak">JAK</span></h1><div class="sub">Aplikasi Pencatatan Elektronik Pajak di Lingkungan Sekretariat Daerah Kabupaten Mempawah</div></div></div></header>
+<main>
 <nav>
 <button class="active" data-tab="dashboard">Dashboard</button>
 <button data-tab="input">Input transaksi</button>
 <button data-tab="data">Daftar transaksi</button>
-<button data-tab="rekon">Rekon bulanan</button>
 <button data-tab="inaproc">INAPROC</button>
 <button data-tab="report">Rekap & laporan</button>
 <button data-tab="backup">Backup data</button>
@@ -30,7 +37,7 @@
      <h2>Dashboard Rekap Pajak</h2>
      <p>Ikhtisar transaksi, kewajiban pajak, dan pemantauan penyetoran Bendahara Pengeluaran.</p>
     </div>
-    <div class="hero-chip" id="heroChip">● Belum disinkronkan</div>
+    <div class="hero-chip">● Data tersimpan di perangkat ini</div>
    </div>
    <div class="hero-meta">
     <span>Periode berjalan<b id="dashPeriod">Semua periode</b></span>
@@ -40,10 +47,10 @@
   </div>
 
   <div>
-   <div class="dash-panel dash-filter-panel admin-only">
+   <div class="dash-panel dash-filter-panel">
     <div class="dash-panel-head"><div><h3>Filter ringkasan dashboard</h3><div class="dash-sub">Pilih seluruh Sekretariat Daerah atau satu bagian</div></div></div>
     <select id="dashboardSectionFilter" aria-label="Filter bagian dashboard">
-      <option value="">Semua Bagian</option>
+      <option value="">Semua Bagian</option><option>Bagian Umum</option><option>Bagian Hukum</option><option>Bagian Perekonomian dan Sumber Daya Alam</option><option>Bagian Prokopim</option><option>Bagian Administrasi Pembangunan</option><option>Bagian PPBJ</option><option>Bagian Kesra</option><option>Bagian Pemerintahan</option><option>Bagian Organisasi</option>
     </select>
    </div>
    <div class="dash-section-label">Ringkasan keuangan</div>
@@ -96,7 +103,7 @@
 <form id="txForm">
 <input type="hidden" id="editId">
 <div class="grid">
-<div class="field"><label for="sectionName">Bagian *</label><select id="sectionName" required><option value="">-- Pilih Bagian --</option></select><small class="muted">Pilih bagian yang mengelola transaksi ini. Nama bagian akan masuk ke kolom R saat ekspor.</small></div>
+<div class="field"><label for="sectionName">Bagian *</label><select id="sectionName" required><option value="">-- Pilih Bagian --</option><option>Bagian Umum</option><option>Bagian Hukum</option><option>Bagian Perekonomian dan Sumber Daya Alam</option><option>Bagian Prokopim</option><option>Bagian Administrasi Pembangunan</option><option>Bagian PPBJ</option><option>Bagian Kesra</option><option>Bagian Pemerintahan</option><option>Bagian Organisasi</option></select><small class="muted">Pilih bagian yang mengelola transaksi ini. Nama bagian akan masuk ke kolom R saat ekspor.</small></div>
 <div class="field"><label for="date">Tanggal Setor Pajak *</label><input type="date" id="date" required><small id="dateWarning" class="muted" style="display:block;margin-top:5px"></small></div>
 <div class="field"><label for="mechanism">Mekanisme *</label><select id="mechanism" required><option value="">-- Pilih Mekanisme --</option><option>UP</option><option>TU</option><option>LS</option></select></div>
 <div class="field"><label for="taxNature">Sifat transaksi *</label><select id="taxNature" required><option value="">-- Pilih Sifat Transaksi --</option><option value="barang">Pembelian barang</option><option value="jasa">Pembayaran jasa</option></select></div>
@@ -193,12 +200,12 @@
 <div class="panel">
 <h2>Daftar transaksi</h2>
 <div class="grid">
-<div class="field admin-only"><label>Filter bagian</label><select id="filterSection"><option value="">Semua Bagian</option></select></div>
+<div class="field"><label>Filter bagian</label><select id="filterSection"><option value="">Semua Bagian</option><option>Bagian Umum</option><option>Bagian Hukum</option><option>Bagian Perekonomian dan Sumber Daya Alam</option><option>Bagian Prokopim</option><option>Bagian Administrasi Pembangunan</option><option>Bagian PPBJ</option><option>Bagian Kesra</option><option>Bagian Pemerintahan</option><option>Bagian Organisasi</option></select></div>
 <div class="field"><label>Filter mekanisme</label><select id="filterMechanism"><option value="">Semua</option><option>UP</option><option>TU</option><option>LS</option></select></div>
 <div class="field"><label>Filter bulan</label><input type="month" id="filterMonth"></div>
 <div class="field"><label>Cari penyedia / uraian</label><input id="searchText" placeholder="Ketik kata kunci"></div>
 </div>
-<div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>UP/TU/LS</th><th>Penyedia & uraian</th><th>DPP</th><th>PPN</th><th>Jenis PPh & nilai</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="allRows"></tbody></table></div>
+<div class="tablewrap transaction-table-wrap"><table class="transaction-table"><thead><tr><th>Tanggal</th><th>Mekanisme</th><th>Penyedia / uraian</th><th>Nilai belanja</th><th>Rincian pajak</th><th>Aksi</th></tr></thead><tbody id="allRows"></tbody></table></div>
 <p class="muted" id="dataCount"></p>
 </div>
 </section>
@@ -213,69 +220,57 @@
 </div>
 <button id="runReport">Tampilkan rekap</button>
 <div id="reportResult" style="margin-top:15px"></div>
-<div class="field admin-only" style="margin-top:12px"><label for="exportSection">Bagian yang akan diekspor</label><select id="exportSection"></select><small class="muted">Ekspor hanya mengambil transaksi dari bagian yang dipilih, sehingga setiap bagian dapat mengunduh rekapnya sendiri.</small></div>
+<div class="field" style="margin-top:12px"><label for="exportSection">Bagian yang akan diekspor</label><select id="exportSection"><option>Bagian Umum</option><option>Bagian Hukum</option><option>Bagian Perekonomian dan Sumber Daya Alam</option><option>Bagian Prokopim</option><option>Bagian Administrasi Pembangunan</option><option>Bagian PPBJ</option><option>Bagian Kesra</option><option>Bagian Pemerintahan</option><option>Bagian Organisasi</option></select><small class="muted">Ekspor hanya mengambil transaksi dari bagian yang dipilih, sehingga setiap bagian dapat mengunduh rekapnya sendiri.</small></div>
 <button class="secondary" id="exportCsv" style="margin-top:12px">Unduh Excel bagian terpilih (12 bulan)</button>
-<div class="field" style="margin-top:12px"><label for="templateFile">Pilih file template Excel (.xlsx)</label><input type="file" id="templateFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><small class="muted">Pilih workbook REKON PAJAK BAG.UMUM.xlsx. Template dibaca langsung dari perangkat ini.</small></div>
+<p class="muted">Template Input Transaksi sudah tertanam di aplikasi. Tidak perlu mengunggah atau memilih file template saat ekspor. Ekspor mengikuti 12 sheet template resmi.</p>
 <p class="muted">Ekspor mengikuti 12 sheet template. PPN dan PPh memakai NTPN serta Kode Billing masing-masing. Isi pasangan data setor untuk setiap jenis pajak sebelum ekspor.</p>
 </div>
 </section>
 
-<section id="rekon" class="hidden">
-<div class="panel">
-<h2>Rekon bulanan (susunan template)</h2>
-<p class="muted">Data ditampilkan dengan kolom yang sama seperti example_template.xlsx (sheet JANUARI–DESEMBER). Di Google Sheets, data yang sama otomatis ditulis ke tab bulanan.</p>
-<div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
-<div class="field" style="min-width:150px"><label for="rekonMonth">Bulan</label><select id="rekonMonth"></select></div>
-<div class="field" style="min-width:110px"><label for="rekonYear">Tahun</label><select id="rekonYear"></select></div>
-<div class="field admin-only" style="min-width:220px"><label for="rekonSection">Bagian</label><select id="rekonSection"></select></div>
-</div>
-<div class="hint" id="rekonInfo"></div>
-<div class="tablewrap"><table style="min-width:1500px"><thead><tr><th>No</th><th>No SPM (LS) / TBP (UP)</th><th>Nilai Belanja</th><th>SP2D (LS) / TBP (UP)</th><th>Nilai Belanja</th><th>Kode Akun Belanja</th><th>Kode Akun</th><th>Jenis Pajak</th><th>Jumlah (Rp)</th><th>NPWP</th><th>Nama Rekanan / Bendahara</th><th>NTPN</th><th>Kode Billing</th><th>OM SPAN</th><th>Tgl Setor</th><th>SKPD</th><th>Digit NTPN</th><th>Nama Bagian</th></tr></thead><tbody id="rekonRows"></tbody></table></div>
-<h3 style="margin-top:16px">Jenis pajak yang dilaporkan</h3>
-<div class="tablewrap"><table><thead><tr><th>Jenis Pajak</th><th>Kode Akun</th><th>Total Pajak</th><th>Jumlah</th></tr></thead><tbody id="rekonSummary"></tbody></table></div>
-</div>
-</section>
 <section id="inaproc" class="hidden">
 <div class="panel">
 <h2>INAPROC · Transaksi terpisah</h2>
 <p class="muted">Transaksi INAPROC disimpan terpisah dari rekap UP/TU/LS.</p>
 <div class="stats" id="inaprocStats"></div>
-<div class="row"><button type="button" id="addInaproc">Tambah transaksi INAPROC</button><button type="button" class="secondary" id="exportInaproc">Unduh CSV INAPROC</button></div>
-<div class="tablewrap" style="margin-top:16px"><table><thead><tr><th>Tanggal</th><th>Penyedia / uraian</th><th>BKU / SP2D</th><th>Invoice</th><th>Nilai kuitansi</th><th>DPP</th><th>PPN dipungut</th><th>PPh</th><th>Aksi</th></tr></thead><tbody id="inaprocRows"></tbody></table></div>
+<h3 style="margin-top:18px">Pilih bagian INAPROC</h3>
+<p class="muted">Pilih kartu bagian untuk melihat transaksi INAPROC khusus bagian tersebut.</p>
+<div id="inaprocSectionCards" class="section-grid"></div>
+<div class="field" style="margin-top:12px"><label for="inaprocSectionFilter">Filter bagian</label><select id="inaprocSectionFilter"><option value="">Semua bagian</option><option>Bagian Umum</option><option>Bagian Hukum</option><option>Bagian Perekonomian dan Sumber Daya Alam</option><option>Bagian Prokopim</option><option>Bagian Administrasi Pembangunan</option><option>Bagian PPBJ</option><option>Bagian Kesra</option><option>Bagian Pemerintahan</option><option>Bagian Organisasi</option></select></div>
+<div class="row" style="margin-top:12px"><button type="button" id="addInaproc">Tambah transaksi INAPROC</button><button type="button" class="secondary" id="exportInaproc">Unduh CSV INAPROC</button></div>
+<div class="panel" style="margin-top:16px"><h3>Ekspor INAPROC ke template Excel</h3>
+<p class="muted">Template REKAP-INAPROC-BAGIAN-UMUM sudah disesuaikan dan tertanam di aplikasi. Tidak perlu unggah template lagi. INAPROC tidak menggunakan Kode Billing maupun NTPN.</p>
+<button type="button" class="secondary" id="exportInaprocExcel">Unduh Excel INAPROC bagian terpilih (12 bulan)</button>
+<p class="muted">Data yang diisi mengikuti kolom template: Nomor BKU/TBP, Nilai Belanja, Nomor Invoice, Kode Akun Belanja, rincian potongan pajak, NPWP, nama bendahara, OM SPAN, tanggal, SKPD, dan nama bagian.</p></div>
+<div class="tablewrap inaproc-table-wrap" style="margin-top:16px"><table class="inaproc-table"><thead><tr><th>Tanggal</th><th>Penyedia / uraian</th><th>Referensi</th><th>Nilai kuitansi</th><th>Rincian pajak</th><th>Aksi</th></tr></thead><tbody id="inaprocRows"></tbody></table></div>
 </div>
 </section>
 <section id="backup" class="hidden">
 <div class="panel">
-<h2>Sinkronisasi &amp; backup data</h2>
-<p class="muted">Data utama disimpan di Google Sheets (sheet DATA_PAJAK) dan disalin ke browser ini, sehingga input tetap bisa dilakukan saat offline. Perubahan dikirim otomatis begitu koneksi tersedia.</p>
-<div id="syncInfo" style="margin:10px 0 14px"></div>
-<div class="row"><button type="button" id="syncNowBtn">Sinkronkan sekarang</button><button type="button" class="secondary" id="importLegacy">Impor data versi lama di browser ini</button></div>
-<hr class="sep">
-<h3>Unduh backup</h3>
+<h2>Backup & pemulihan data</h2>
+<p>Data tersimpan di browser perangkat ini. Versi 2.0 mempertahankan kunci penyimpanan lama agar transaksi sebelumnya tetap terbaca, dan membuat salinan otomatis sebelum upgrade serta sebelum penyimpanan data baru. Tetap unduh backup JSON secara berkala.</p>
 <div class="row"><button id="backupJson">Unduh backup data (.json)</button><button class="secondary" id="backupCsv">Unduh semua transaksi (.csv)</button></div>
-<hr class="sep">
-<h3>Backup otomatis sebelum perubahan</h3>
-<p class="muted">Satu salinan pemulihan disimpan di browser sebelum cache lokal diperbarui.</p>
-<div class="row"><button type="button" class="secondary" id="downloadAutoBackup">Unduh backup otomatis</button><button type="button" class="secondary" id="restoreAutoBackup">Pulihkan backup otomatis</button></div>
-<hr class="sep">
-<h3>Impor dari backup JSON</h3>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+<h3>Backup otomatis sebelum upgrade/perubahan</h3>
+<p class="muted">Aplikasi menyimpan satu salinan pemulihan di browser sebelum data utama diperbarui. Salinan ini membantu jika terjadi masalah saat upgrade atau penyimpanan.</p>
+<button type="button" class="secondary" id="downloadAutoBackup">Unduh backup otomatis</button>
+<button type="button" class="secondary" id="restoreAutoBackup">Pulihkan backup otomatis</button>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+<h3>Pulihkan dari backup JSON</h3>
 <div class="field"><input type="file" id="restoreFile" accept=".json,application/json"></div>
-<button class="secondary" id="restoreBtn">Impor data</button>
-<div class="hint">Impor digabungkan dengan data yang ada (tidak menghapus data lain) lalu disinkronkan ke Google Sheets. Transaksi dari bagian lain dilewati kecuali Anda masuk dengan token Admin.</div>
-<button class="danger" id="clearAll">Hapus cache lokal &amp; ambil ulang dari server</button>
+<button class="secondary" id="restoreBtn">Pulihkan data</button>
+<div class="hint">Pemulihan akan mengganti data yang saat ini tersimpan. Ekspor backup terbaru sebelum melakukan pemulihan.</div>
+<button class="danger" id="clearAll">Hapus seluruh data aplikasi</button>
 </div>
 </section>
-<footer>Rekap Pajak Sekretariat Daerah Kabupaten Mempawah · Versi 4.4.0 · Tersinkron dengan Google Sheets, salinan lokal di perangkat ini.</footer>
+<footer>Rekap Pajak Sekretariat Daerah Kabupaten Mempawah · Versi 4.2.3 · Data disimpan lokal di browser perangkat ini.</footer>
 </main>
-<div id="toast" class="toast"></div>
-<script src="js/config.js?v=4.4.0"></script>
-<script src="js/utils.js?v=4.4.0"></script>
-<script src="js/tax.js?v=4.4.0"></script>
-<script src="js/store.js?v=4.4.0"></script>
-<script src="js/form.js?v=4.4.0"></script>
-<script src="js/views.js?v=4.4.0"></script>
-<script src="js/export.js?v=4.4.0"></script>
-<script src="js/rekon.js?v=4.4.0"></script>
-<script src="js/app.js?v=4.4.0"></script>
-</body>
-</html>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/utils.js"></script>
+<script src="assets/js/tax.js"></script>
+<script src="assets/js/state.js"></script>
+<script src="assets/js/form.js"></script>
+<script src="assets/js/render.js"></script>
+<script src="assets/js/report.js"></script>
+<script src="assets/js/export.js"></script>
+<script src="assets/js/main.js"></script>
+</body></html>
