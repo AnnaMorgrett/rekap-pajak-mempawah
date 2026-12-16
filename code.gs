@@ -1,13 +1,6 @@
 /**
  * ============================================================================
- * REKAP PAJAK SETDA KABUPATEN MEMPAWAH - BACKEND GOOGLE APPS SCRIPT (v4.2.0 Opsi A)
- * ============================================================================
- * Arsitektur Opsi A:
- * - Isolasi data per Bagian (9 Bagian Setda Mempawah + 1 Role Admin/Inspektorat)
- * - Validasi Token per Bagian pada setiap request (ping, pull, upsert, bulk_sync)
- * - Concurrency Lock (LockService) mencegah tabrakan penulisan multi-user
- * - Soft-delete (flag deleted=true) agar sinkronisasi offline-first konsisten
- * - Audit Trail otomatis pada sheet AUDIT_LOG
+ * REKAP PAJAK SETDA KABUPATEN MEMPAWAH - BACKEND GOOGLE APPS SCRIPT (v4.3.1)
  * ============================================================================
  */
 
@@ -15,18 +8,28 @@ const SHEET_DATA = 'DATA_PAJAK';
 const SHEET_TOKENS = 'TOKENS_BAGIAN';
 const SHEET_AUDIT = 'AUDIT_LOG';
 
-// false = TANPA TOKEN: semua request diterima dan diperlakukan sebagai Admin lintas bagian (dipakai index.html v4.3.0).
-// true  = wajib token per bagian seperti v4.2.0 (hanya cocok dengan index.html versi login token).
+// Ubah ke true untuk produksi agar setiap Bagian wajib login dengan token masing-masing.
 const REQUIRE_TOKEN = false;
-// Kosongkan jika script dibuat lewat Extensions > Apps Script dari spreadsheet. Isi ID spreadsheet
-// (bagian panjang di URL .../d/<ID>/edit) jika project ini berdiri sendiri (tidak terikat ke spreadsheet).
 const SPREADSHEET_ID = '';
 
-function getSS_() { return SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet(); }
-function toIso_(v) { return v instanceof Date ? v.toISOString() : String(v == null ? '' : v).trim(); }
-function ts_(s) { const n = Date.parse(s); return isNaN(n) ? 0 : n; }
-// Cegah teks yang diawali = + - @ dibaca Sheets sebagai rumus (endpoint terbuka bisa dikirimi teks apa saja).
-function safe_(v) { const s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; }
+function getSS_() {
+  return SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+}
+function toIso_(v) {
+  return v instanceof Date ? v.toISOString() : String(v == null ? '' : v).trim();
+}
+function ts_(s) {
+  const n = Date.parse(s);
+  return isNaN(n) ? 0 : n;
+}
+function safe_(v) {
+  const s = String(v == null ? '' : v);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+function generateToken_(kode) {
+  const suffix = Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase();
+  return 'MPW-' + kode.replace(/^BAG-/, '') + '-2026-' + suffix;
+}
 
 const DATA_HEADERS = [
   'id',
@@ -53,26 +56,30 @@ const DATA_HEADERS = [
 ];
 
 const BAGIAN_DEFAULTS = [
-  { kode: 'BAG-TUP', nama: 'Bagian Tata Usaha Pimpinan, Staf Ahli dan Kepegawaian', token: 'MPW-TUP-2026-8491' },
-  { kode: 'BAG-UMUM', nama: 'Bagian Umum', token: 'MPW-UMUM-2026-3724' },
-  { kode: 'BAG-PROKOPIM', nama: 'Bagian Protokol dan Komunikasi Pimpinan', token: 'MPW-PROKOPIM-2026-5108' },
-  { kode: 'BAG-PEM', nama: 'Bagian Pemerintahan', token: 'MPW-PEM-2026-6293' },
-  { kode: 'BAG-KESRA', nama: 'Bagian Kesejahteraan Rakyat', token: 'MPW-KESRA-2026-1947' },
-  { kode: 'BAG-HUKUM', nama: 'Bagian Hukum', token: 'MPW-HUKUM-2026-7352' },
-  { kode: 'BAG-EKBANG', nama: 'Bagian Perekonomian dan Pembangunan', token: 'MPW-EKBANG-2026-4816' },
-  { kode: 'BAG-PBJ', nama: 'Bagian Pengadaan Barang dan Jasa', token: 'MPW-PBJ-2026-9035' },
-  { kode: 'BAG-ORG', nama: 'Bagian Organisasi', token: 'MPW-ORG-2026-2670' },
-  { kode: 'ADMIN-SETDA', nama: 'Admin / Bendahara Pengeluaran Setda (Lintas Bagian)', token: 'MPW-ADMIN-2026-9900' }
+  { kode: 'BAG-TUP', nama: 'Bagian Tata Usaha Pimpinan, Staf Ahli dan Kepegawaian' },
+  { kode: 'BAG-UMUM', nama: 'Bagian Umum' },
+  { kode: 'BAG-PROKOPIM', nama: 'Bagian Protokol dan Komunikasi Pimpinan' },
+  { kode: 'BAG-PEM', nama: 'Bagian Pemerintahan' },
+  { kode: 'BAG-KESRA', nama: 'Bagian Kesejahteraan Rakyat' },
+  { kode: 'BAG-HUKUM', nama: 'Bagian Hukum' },
+  { kode: 'BAG-EKBANG', nama: 'Bagian Perekonomian dan Pembangunan' },
+  { kode: 'BAG-PBJ', nama: 'Bagian Pengadaan Barang dan Jasa' },
+  { kode: 'BAG-ORG', nama: 'Bagian Organisasi' },
+  { kode: 'ADMIN-SETDA', nama: 'Admin / Bendahara Pengeluaran Setda (Lintas Bagian)' }
 ];
 
-/**
- * Jalankan fungsi ini SEKALI secara manual dari editor Apps Script
- * untuk menyiapkan struktur sheet dan token default 9 Bagian Setda Mempawah.
- */
+function applyRowFormats_(sheet, startRow, numRows) {
+  if (numRows <= 0) return;
+  sheet.getRange(startRow, 9, numRows, 1).setNumberFormat('@');   // npwp_nik
+  sheet.getRange(startRow, 16, numRows, 2).setNumberFormat('@');  // id_billing, ntpn
+  sheet.getRange(startRow, 12, numRows, 1).setNumberFormat('#,##0'); // dpp
+  sheet.getRange(startRow, 14, numRows, 1).setNumberFormat('#,##0'); // nominal_pajak
+  sheet.getRange(startRow, 20, numRows, 1).setNumberFormat('@');  // updated_at
+}
+
 function setupDatabase() {
   const ss = getSS_();
 
-  // 1. Setup DATA_PAJAK
   let dataSheet = ss.getSheetByName(SHEET_DATA);
   if (!dataSheet) {
     const firstSheet = ss.getSheets()[0];
@@ -85,40 +92,43 @@ function setupDatabase() {
   }
   if (dataSheet.getLastRow() === 0) {
     dataSheet.appendRow(DATA_HEADERS);
-    const headerRange = dataSheet.getRange(1, 1, 1, DATA_HEADERS.length);
-    headerRange.setFontWeight('bold').setBackground('#0f2942').setFontColor('#ffffff');
+    dataSheet.getRange(1, 1, 1, DATA_HEADERS.length)
+      .setFontWeight('bold')
+      .setBackground('#0f2942')
+      .setFontColor('#ffffff');
     dataSheet.setFrozenRows(1);
-    // Format kolom teks agar NPWP, ID Billing, NTPN tidak kehilangan nol di depan
     dataSheet.getRange('I:I').setNumberFormat('@');
     dataSheet.getRange('P:Q').setNumberFormat('@');
     dataSheet.getRange('L:L').setNumberFormat('#,##0');
     dataSheet.getRange('N:N').setNumberFormat('#,##0');
   }
 
-  // 2. Setup TOKENS_BAGIAN
   let tokenSheet = ss.getSheetByName(SHEET_TOKENS);
   if (!tokenSheet) {
     tokenSheet = ss.insertSheet(SHEET_TOKENS);
   }
   if (tokenSheet.getLastRow() === 0) {
     tokenSheet.appendRow(['kode_bagian', 'nama_bagian', 'token_akses', 'aktif']);
-    const tHeader = tokenSheet.getRange(1, 1, 1, 4);
-    tHeader.setFontWeight('bold').setBackground('#1e4976').setFontColor('#ffffff');
+    tokenSheet.getRange(1, 1, 1, 4)
+      .setFontWeight('bold')
+      .setBackground('#1e4976')
+      .setFontColor('#ffffff');
     tokenSheet.setFrozenRows(1);
     BAGIAN_DEFAULTS.forEach(function(b) {
-      tokenSheet.appendRow([b.kode, b.nama, b.token, 'YA']);
+      tokenSheet.appendRow([b.kode, b.nama, generateToken_(b.kode), 'YA']);
     });
   }
 
-  // 3. Setup AUDIT_LOG
   let auditSheet = ss.getSheetByName(SHEET_AUDIT);
   if (!auditSheet) {
     auditSheet = ss.insertSheet(SHEET_AUDIT);
   }
   if (auditSheet.getLastRow() === 0) {
     auditSheet.appendRow(['timestamp_wib', 'kode_bagian', 'aksi', 'jumlah_record', 'status', 'detail']);
-    const aHeader = auditSheet.getRange(1, 1, 1, 6);
-    aHeader.setFontWeight('bold').setBackground('#334155').setFontColor('#ffffff');
+    auditSheet.getRange(1, 1, 1, 6)
+      .setFontWeight('bold')
+      .setBackground('#334155')
+      .setFontColor('#ffffff');
     auditSheet.setFrozenRows(1);
   }
 
@@ -127,6 +137,10 @@ function setupDatabase() {
 
 function doGet(e) {
   const params = (e && e.parameter) ? e.parameter : {};
+  const action = String(params.action || 'ping').trim();
+  if (action !== 'ping' && action !== 'pull') {
+    return jsonResponse_({ ok: false, error: 'Aksi ' + action + ' wajib menggunakan metode POST.' });
+  }
   return handleRequest_(params);
 }
 
@@ -160,7 +174,10 @@ function handleRequest_(req) {
 
   try {
     ensureInitialized_();
-    const auth = REQUIRE_TOKEN ? authenticateToken_(token) : { kode_bagian: 'ADMIN-SETDA', nama_bagian: 'Setda (tanpa token)' };
+    const auth = REQUIRE_TOKEN
+      ? authenticateToken_(token)
+      : { kode_bagian: 'ADMIN-SETDA', nama_bagian: 'Setda (tanpa token)' };
+
     if (!auth) {
       logAudit_(requestedBagian || 'UNKNOWN', action, 0, 'DITOLAK', 'Token tidak valid atau nonaktif');
       return jsonResponse_({ ok: false, error: 'Token akses tidak valid atau dinonaktifkan.' });
@@ -180,7 +197,7 @@ function handleRequest_(req) {
     if (action === 'ping') {
       return jsonResponse_({
         ok: true,
-        version: '4.3.0-' + (REQUIRE_TOKEN ? 'token' : 'tanpa-token'),
+        version: '4.3.1-' + (REQUIRE_TOKEN ? 'token' : 'tanpa-token'),
         kode_bagian: auth.kode_bagian,
         nama_bagian: auth.nama_bagian,
         is_admin: isAdmin,
@@ -266,6 +283,21 @@ function authenticateToken_(token) {
   return null;
 }
 
+function getBagianMap_(ss) {
+  const map = {};
+  BAGIAN_DEFAULTS.forEach(function(b) { map[b.kode] = b.nama; });
+  const sheet = ss.getSheetByName(SHEET_TOKENS);
+  if (sheet && sheet.getLastRow() > 1) {
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
+    rows.forEach(function(r) {
+      const k = String(r[0] || '').trim();
+      const n = String(r[1] || '').trim();
+      if (k && n) map[k] = n;
+    });
+  }
+  return map;
+}
+
 function readRecords_(filterBagian) {
   const ss = getSS_();
   const sheet = ss.getSheetByName(SHEET_DATA);
@@ -306,11 +338,39 @@ function upsertRecords_(items, auth) {
   const sheet = ss.getSheetByName(SHEET_DATA);
   const lastRow = sheet.getLastRow();
   const isAdmin = (auth.kode_bagian === 'ADMIN-SETDA');
+  const bagianMap = getBagianMap_(ss);
+
+  let inserted = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  // Deduplikasi batch masuk berdasarkan id (ambil updated_at terbaru agar tidak terjadi double-insert)
+  const dedupMap = {};
+  items.forEach(function(item) {
+    if (!item || !item.id) {
+      skipped++;
+      return;
+    }
+    const id = String(item.id).trim();
+    if (!id) {
+      skipped++;
+      return;
+    }
+    if (dedupMap[id]) {
+      const prevTs = ts_(dedupMap[id].updated_at);
+      const currTs = ts_(item.updated_at);
+      if (currTs >= prevTs) {
+        dedupMap[id] = item;
+      }
+      skipped++;
+    } else {
+      dedupMap[id] = item;
+    }
+  });
 
   const existingMap = {};
-  let existingValues = [];
   if (lastRow > 1) {
-    existingValues = sheet.getRange(2, 1, lastRow - 1, DATA_HEADERS.length).getValues();
+    const existingValues = sheet.getRange(2, 1, lastRow - 1, DATA_HEADERS.length).getValues();
     for (let i = 0; i < existingValues.length; i++) {
       const id = String(existingValues[i][0] || '').trim();
       if (id) {
@@ -323,22 +383,14 @@ function upsertRecords_(items, auth) {
     }
   }
 
-  let inserted = 0;
-  let updated = 0;
-  let skipped = 0;
   const rowsToAppend = [];
 
-  items.forEach(function(item) {
-    if (!item || !item.id) {
-      skipped++;
-      return;
-    }
-    const id = String(item.id).trim();
-    const targetBagian = isAdmin
-      ? safe_(item.kode_bagian || auth.kode_bagian).trim()
-      : auth.kode_bagian;
+  Object.keys(dedupMap).forEach(function(id) {
+    const item = dedupMap[id];
+    const rawBagian = String(item.kode_bagian || auth.kode_bagian).trim();
+    const targetBagian = isAdmin ? safe_(rawBagian) : auth.kode_bagian;
     const targetNamaBagian = isAdmin
-      ? safe_(item.nama_bagian || getNamaBagian_(targetBagian)).trim()
+      ? safe_(String(item.nama_bagian || bagianMap[rawBagian] || rawBagian).trim())
       : auth.nama_bagian;
 
     const incomingUpdated = String(item.updated_at || new Date().toISOString()).trim();
@@ -368,18 +420,16 @@ function upsertRecords_(items, auth) {
 
     if (existingMap[id]) {
       const existing = existingMap[id];
-      // Isolasi: bagian non-admin tidak bisa menimpa record milik bagian lain
       if (!isAdmin && existing.kode_bagian !== auth.kode_bagian) {
         skipped++;
         return;
       }
-      // Last-write-wins berbasis ISO timestamp updated_at
       if (existing.updated_at && ts_(incomingUpdated) < ts_(existing.updated_at)) {
         skipped++;
         return;
       }
-      const range = sheet.getRange(existing.rowIndex, 1, 1, DATA_HEADERS.length);
-      range.setValues([rowArray]);
+      sheet.getRange(existing.rowIndex, 1, 1, DATA_HEADERS.length).setValues([rowArray]);
+      applyRowFormats_(sheet, existing.rowIndex, 1);
       updated++;
     } else {
       rowsToAppend.push(rowArray);
@@ -389,24 +439,11 @@ function upsertRecords_(items, auth) {
 
   if (rowsToAppend.length > 0) {
     const startRow = sheet.getLastRow() + 1;
-    const appendRange = sheet.getRange(startRow, 1, rowsToAppend.length, DATA_HEADERS.length);
-    appendRange.setValues(rowsToAppend);
-    // Pastikan kolom teks tetap terformat string
-    sheet.getRange(startRow, 9, rowsToAppend.length, 1).setNumberFormat('@');
-    sheet.getRange(startRow, 16, rowsToAppend.length, 2).setNumberFormat('@');
-    sheet.getRange(startRow, 12, rowsToAppend.length, 1).setNumberFormat('#,##0');
-    sheet.getRange(startRow, 14, rowsToAppend.length, 1).setNumberFormat('#,##0');
-    sheet.getRange(startRow, 20, rowsToAppend.length, 1).setNumberFormat('@');
+    sheet.getRange(startRow, 1, rowsToAppend.length, DATA_HEADERS.length).setValues(rowsToAppend);
+    applyRowFormats_(sheet, startRow, rowsToAppend.length);
   }
 
   return { inserted: inserted, updated: updated, skipped: skipped };
-}
-
-function getNamaBagian_(kode) {
-  for (let i = 0; i < BAGIAN_DEFAULTS.length; i++) {
-    if (BAGIAN_DEFAULTS[i].kode === kode) return BAGIAN_DEFAULTS[i].nama;
-  }
-  return kode;
 }
 
 function logAudit_(kodeBagian, aksi, jumlah, status, detail) {
@@ -417,7 +454,7 @@ function logAudit_(kodeBagian, aksi, jumlah, status, detail) {
     const ts = Utilities.formatDate(new Date(), 'Asia/Pontianak', 'yyyy-MM-dd HH:mm:ss');
     auditSheet.appendRow([ts, kodeBagian, aksi, jumlah, status, detail]);
   } catch (e) {
-    // Abaikan error logging agar tidak menggagalkan transaksi utama
+    // Abaikan error logging
   }
 }
 
