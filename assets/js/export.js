@@ -3,6 +3,8 @@ function csv(a){const heads=['Tanggal','Kanal','Mekanisme','Jenis Belanja','Peny
 /* Library & template Excel disimpan lokal di folder assets/ (tanpa CDN). */
 const XLSX_POPULATE_SRC='assets/vendor/xlsx-populate/xlsx-populate.min.js';
 const TEMPLATE_URLS={regular:'assets/templates/template-reguler.xlsx',inaproc:'assets/templates/template-inaproc.xlsx'};
+const EXPORT_PPH_LABELS={'PPh 21':'PPH Pasal 21','PPh 22':'PPH Pasal 22','PPh 23':'PPH Pasal 23','PPh Final Pasal 4 ayat (2)':'PPH Final Pasal 4 ayat (2)','PPh 15':'PPH Pasal 15','PPh 26':'PPH Pasal 26'};
+
 function loadXlsxPopulate(){if(window.XlsxPopulate)return Promise.resolve();return new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src=XLSX_POPULATE_SRC;sc.onload=resolve;sc.onerror=()=>reject(new Error('Modul Excel lokal tidak ditemukan. Pastikan folder assets/vendor ikut ter-upload.'));document.head.appendChild(sc)})}
 async function loadTemplate(url){
   let res;
@@ -18,7 +20,7 @@ function toTaxRows(t){
  const shared={b:ref1,c:calc.receiptTotal,d:ref2,e:ref2?calc.receiptTotal:null,f:t.spendingAccountCode||'',j:FIXED_NPWP,k:FIXED_TAXPAYER,n:t.omSpan||'Tidak',o:t.date?new Date(t.date+'T12:00:00'):null,p:'SETDA',r:t.section||'Bagian Umum'};
  const rows=[];
  if(calc.ppn>0)rows.push({g:codeFor('PPN'),h:'PPN',i:Math.round(calc.ppn),l:t.ntpnPpn||'',m:t.billingPpn||'',...shared});
- if(calc.pph>0){const exportLabel=({'PPh 21':'PPH Pasal 21','PPh 22':'PPH Pasal 22','PPh 23':'PPH Pasal 23','PPh Final Pasal 4 ayat (2)':'PPH Final Pasal 4 ayat (2)','PPh 15':'PPH Pasal 15','PPh 26':'PPH Pasal 26'})[calc.pphType]||pphLabel(calc.pphType);rows.push({g:codeFor(calc.pphType),h:exportLabel,i:Math.round(calc.pph),l:t.ntpnPph||'',m:t.billingPph||'',...shared})}
+ if(calc.pph>0){const exportLabel=EXPORT_PPH_LABELS[calc.pphType]||pphLabel(calc.pphType);rows.push({g:codeFor(calc.pphType),h:exportLabel,i:Math.round(calc.pph),l:t.ntpnPph||'',m:t.billingPph||'',...shared})}
  return rows;
 }
 async function exportExcel(){
@@ -47,17 +49,18 @@ async function exportExcel(){
   if(missing.length){alert('Ekspor dihentikan. Lengkapi Kode Billing 15 digit dan NTPN 16 karakter untuk setiap jenis pajak berikut:\n\n'+missing.slice(0,12).join('\n')+(missing.length>12?'\n...dan '+(missing.length-12)+' lainnya':''));return}
   monthSheets.forEach((name,idx)=>{
    const sheet=workbook.sheet(name);if(!sheet)throw new Error('Sheet '+name+' tidak ditemukan pada template Input Transaksi.');
-   sheet.range('A3:R4268').clear();
+   sheet.range('A3:R4268').value(undefined);
    let rowNo=3;
    byMonth[idx].forEach(rows=>{
     rows.forEach((r,ri)=>{
+     if(rowNo>4268)throw new Error('Kapasitas baris sheet '+name+' sudah penuh.');
      const row=rowNo++;
      if(ri===0){
       sheet.cell(`A${row}`).formula(`IF(B${row}="","",COUNTA($B$3:B${row}))`);
       sheet.cell(`B${row}`).value(r.b||null);
       sheet.cell(`C${row}`).value(r.c);
-      sheet.cell(`D${row}`).value(r.b||null);
-      sheet.cell(`E${row}`).value(r.c);
+      sheet.cell(`D${row}`).value(r.d||null);
+      sheet.cell(`E${row}`).value(r.e??null);
       sheet.cell(`F${row}`).value(r.f||null);
       sheet.cell(`R${row}`).value(r.r||null);
      }
@@ -76,10 +79,9 @@ async function exportExcel(){
    });
   });
   const blob=await workbook.outputAsync();download('REKAP-PAJAK-'+selectedSection.toUpperCase().replace(/[^A-Z0-9]+/g,'-')+'.xlsx',blob,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  button.textContent='Unduh Excel bagian terpilih (12 bulan)';alert('Ekspor Excel untuk '+selectedSection+' selesai menggunakan template yang sudah tertanam. Kode Billing dan NTPN transaksi reguler tetap divalidasi.');
- }catch(err){console.error(err);alert('Ekspor Excel gagal: '+(err.message||err));button.textContent='Unduh Excel bagian terpilih (12 bulan)'}finally{button.disabled=false}
+  alert('Ekspor Excel untuk '+selectedSection+' selesai menggunakan template yang sudah tertanam. Kode Billing dan NTPN transaksi reguler tetap divalidasi.');
+ }catch(err){console.error(err);alert('Ekspor Excel gagal: '+(err.message||err))}finally{button.disabled=false;button.textContent='Unduh Excel bagian terpilih (12 bulan)'}
 }
-
 
 async function exportInaprocExcel(){
  const button=$('exportInaprocExcel');
@@ -103,8 +105,7 @@ async function exportInaprocExcel(){
    const deductions=[];
    if(calc.ppn>0)deductions.push({code:codeFor('PPN'),label:'PPN',amount:Math.round(calc.ppn)});
    if(calc.pph>0){
-    const labels={'PPh 21':'PPH Pasal 21','PPh 22':'PPH Pasal 22','PPh 23':'PPH Pasal 23','PPh Final Pasal 4 ayat (2)':'PPh Pasal 4 (2)','PPh 15':'PPH Pasal 15','PPh 26':'PPH Pasal 26'};
-    deductions.push({code:codeFor(calc.pphType),label:labels[calc.pphType]||pphLabel(calc.pphType),amount:Math.round(calc.pph)});
+    deductions.push({code:codeFor(calc.pphType),label:EXPORT_PPH_LABELS[calc.pphType]||pphLabel(calc.pphType),amount:Math.round(calc.pph)});
    }
    if(!deductions.length)deductions.push({code:'',label:'',amount:''});
    byMonth[monthIndex].push({transaction:t,deductions});
@@ -112,11 +113,11 @@ async function exportInaprocExcel(){
   sheetNames.forEach((name,index)=>{
    const sheet=workbook.sheet(name);
    if(!sheet)throw new Error('Sheet '+name+' tidak ditemukan pada template INAPROC.');
+   sheet.range('A3:O4268').value(undefined);
    let row=3;
    byMonth[index].forEach(({transaction:t,deductions})=>{
     deductions.forEach((deduction,di)=>{
      if(row>4268)throw new Error('Kapasitas baris sheet '+name+' sudah penuh.');
-     // A-E and O identify the transaction once; F-H contain each tax deduction.
      if(di===0){
       sheet.cell('A'+row).formula('IF(B'+row+'="","",COUNTA($B$3:B'+row+'))');
       sheet.cell('B'+row).value(t.bkuNo||null);
@@ -128,8 +129,6 @@ async function exportInaprocExcel(){
       sheet.cell('K'+row).value(t.omSpan||'Tidak');
       sheet.cell('L'+row).value(t.date?new Date(t.date+'T12:00:00'):null);
       sheet.cell('M'+row).value('SETDA');
-      // N is a legacy NTPN-digit-check column in the workbook.
-      // INAPROC has no NTPN, so it is intentionally left blank.
       sheet.cell('O'+row).value(t.section||'Bagian Umum');
      }
      sheet.cell('F'+row).value(deduction.code||null);
