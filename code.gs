@@ -200,8 +200,10 @@ function resetDatabase() {
       if (lastTokenRow > 1) {
         shTokens.deleteRows(2, lastTokenRow - 1);
       }
-      shTokens.getRange(2, 1, DEFAULT_TOKENS.length, HEADERS_TOKENS.length).setValues(DEFAULT_TOKENS);
-      shTokens.getRange(2, 1, DEFAULT_TOKENS.length, HEADERS_TOKENS.length).setNumberFormat('@');
+      if (DEFAULT_TOKENS.length) {
+        shTokens.getRange(2, 1, DEFAULT_TOKENS.length, HEADERS_TOKENS.length).setValues(DEFAULT_TOKENS);
+        shTokens.getRange(2, 1, DEFAULT_TOKENS.length, HEADERS_TOKENS.length).setNumberFormat('@');
+      }
     }
 
     rebuildRekon_(ss);
@@ -719,8 +721,10 @@ function ensureSheets_(ss) {
     shTokens.getRange(1, 1, 1, HEADERS_TOKENS.length).setValues([HEADERS_TOKENS]);
     shTokens.getRange(1, 1, 1, HEADERS_TOKENS.length).setFontWeight('bold').setBackground('#e8f0fe');
     shTokens.setFrozenRows(1);
-    shTokens.getRange(2, 1, DEFAULT_TOKENS.length, HEADERS_TOKENS.length).setValues(DEFAULT_TOKENS);
-    shTokens.getRange(2, 1, DEFAULT_TOKENS.length, HEADERS_TOKENS.length).setNumberFormat('@');
+    if (DEFAULT_TOKENS.length) {
+      shTokens.getRange(2, 1, DEFAULT_TOKENS.length, HEADERS_TOKENS.length).setValues(DEFAULT_TOKENS);
+      shTokens.getRange(2, 1, DEFAULT_TOKENS.length, HEADERS_TOKENS.length).setNumberFormat('@');
+    }
   }
 
   // 3. AUDIT_LOG
