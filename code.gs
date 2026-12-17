@@ -25,7 +25,7 @@ const RESET_TOKENS_ON_CLEAR = false;
  * false = TANPA TOKEN (dipakai index.html v4.4.0): semua request diperlakukan sebagai Admin lintas bagian.
  * true  = wajib token per bagian (hanya cocok dengan index.html versi login token).
  */
-const REQUIRE_TOKEN = false;
+const REQUIRE_TOKEN = true;
 
 /**
  * Kosongkan jika script dibuat lewat Extensions > Apps Script dari spreadsheet.
@@ -90,19 +90,7 @@ const HEADERS_AUDIT = [
   'detail'
 ];
 
-const DEFAULT_TOKENS = [
-  ['BAG-TUP', 'Bagian Tata Usaha Pimpinan, Staf Ahli dan Kepegawaian', 'MPW-TUP-2026-8491', 'YA'],
-  ['BAG-UMUM', 'Bagian Umum', 'MPW-UMUM-2026-3724', 'YA'],
-  ['BAG-PROKOPIM', 'Bagian Prokopim', 'MPW-PROKOPIM-2026-5108', 'YA'],
-  ['BAG-PEM', 'Bagian Pemerintahan', 'MPW-PEM-2026-6293', 'YA'],
-  ['BAG-KESRA', 'Bagian Kesra', 'MPW-KESRA-2026-1947', 'YA'],
-  ['BAG-HUKUM', 'Bagian Hukum', 'MPW-HUKUM-2026-7352', 'YA'],
-  ['BAG-EKBANG', 'Bagian Perekonomian dan Sumber Daya Alam', 'MPW-EKBANG-2026-4816', 'YA'],
-  ['BAG-ADMBANG', 'Bagian Administrasi Pembangunan', 'MPW-ADMBANG-2026-6142', 'YA'],
-  ['BAG-PBJ', 'Bagian PPBJ', 'MPW-PBJ-2026-9035', 'YA'],
-  ['BAG-ORG', 'Bagian Organisasi', 'MPW-ORG-2026-2670', 'YA'],
-  ['ADMIN-SETDA', 'Admin / Bendahara Pengeluaran Setda (Lintas Bagian)', 'MPW-ADMIN-2026-9900', 'YA']
-];
+const DEFAULT_TOKENS = [];
 
 const BAGIAN_MAP = {
   'BAG-TUP': 'Bagian Tata Usaha Pimpinan, Staf Ahli dan Kepegawaian',
